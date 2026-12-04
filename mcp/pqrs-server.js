@@ -6,8 +6,6 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const resultado = dotenv.config({ path: path.join(AQUI, ".env"), quiet: true });
 if (resultado.error) console.error("No pude leer .env:", resultado.error.message);
 
-
-
 import "dotenv/config";
 import { createClient } from "@supabase/supabase-js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -57,7 +55,7 @@ const funcionarioConfigurado = process.env.PQRS_FUNCIONARIO;
 
 if (!supabaseUrl || !serviceRoleKey || !dependenciaAsignada) {
   throw new Error(
-    "Configura SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY y PQRS_DEPENDENCIA en mi-mcp-server/.env",
+    "Configura SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY y PQRS_DEPENDENCIA en mcp/.env",
   );
 }
 if (serviceRoleKey.startsWith("sb_publishable_")) {

@@ -1,16 +1,15 @@
 {
-  "name": "mi-mcp-server",
+  "name": "mcp",
   "version": "1.0.0",
-  "description": "Servidor MCP de PQRS conectado a Supabase",
+  "description": "",
   "main": "pqrs-server.js",
-  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node pqrs-server.js"
+    "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
+  "type": "module",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@supabase/supabase-js": "^2.57.0",
