@@ -6,7 +6,6 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const resultado = dotenv.config({ path: path.join(AQUI, ".env"), quiet: true });
 if (resultado.error) console.error("No pude leer .env:", resultado.error.message);
 
-import "dotenv/config";
 import { createClient } from "@supabase/supabase-js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
