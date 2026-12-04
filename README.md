@@ -15,13 +15,13 @@ La Alcaldía de Cali Esperanza (ficticia) recibe unas 40 PQRS diarias por correo
 
 ## 2. Equipo y roles
 
-| Rol | Integrante | Carpeta |
-|---|---|---|
-| Integración y automatización | _nombre_ | /automatizacion |
-| Agente de IA | _nombre_ | /agente |
-| Servidor MCP | _nombre_ | /mcp |
-| Datos, calidad y documentación | _nombre_ | /datos, /seguridad |
-| Líder (además de su rol) | _nombre_ | Tablero y entregas |
+| Rol                            | Integrante       | Carpeta            |
+|-----------------------------   |------------------|--------------------|
+| Integración y automatización   | Eimy Cabrera     | /automatizacion    |
+| Agente de IA                   | Felipe Foronda   | /agente            |
+| Servidor MCP                   | Cristián López   | /mcp               |
+| Datos, calidad y documentación | Eimy Cabrera     | /datos, /seguridad |
+| Líder (además de su rol)       | Cristián López   | Tablero y entregas |
 
 ## 3. Arquitectura
 
@@ -43,14 +43,15 @@ flowchart LR
     DB --> I[Indicadores]
 ```
 
-**Decisión de diseño:** El cálculo de la fecha límite en días hábiles, el consecutivo del radicado y las reglas de anonimato viven en funciones de la base de datos (sumar_dias_habiles y radicar_pqrs), no en n8n ni en el servidor MCP. Las PQRS entran por dos caminos: el formulario o el correo, a través de n8n, y Claude Desktop, a través del MCP. Ambos llaman a la misma función, así que una PQRS siempre recibe la misma fecha límite sin importar por dónde llegó. Esto evita mantener la regla duplicada en dos lenguajes, permite actualizar los festivos con solo agregar una fila a la tabla festivos y garantiza que el consecutivo no se repita aunque lleguen dos solicitudes al mismo tiempo. Además, la base rechaza por sí misma una denuncia anónima con datos personales, aunque alguna de las piezas externas falle. La herramienta radicar_pqrs del MCP conserva su papel: valida los datos con zod y delega el cálculo a la base.
+**Decisión de diseño:** 
+Decisión de diseño: La radicación por formulario y correo se hace con la función radicar_pqrs de la base de datos, que valida los datos, aplica el anonimato, genera el consecutivo sin repetir números y calcula la fecha límite con sumar_dias_habiles y la tabla festivos. Los indicadores, el semáforo y las alertas también se calculan en la base. El servidor MCP accede por la Data API de Supabase, con una clave secreta exclusiva del servidor, y tiene su propia implementación en JavaScript del cálculo de días hábiles con la misma regla de festivos de Colombia (Ley Emiliani y Ley 2578 de 2026). Para garantizar que ambas implementaciones coinciden, se documenta una prueba que compara las fechas límite calculadas por la base y por el MCP para todos los días del año.
 
-| Pieza | Herramienta |
-|---|---|
-| Automatización | n8n local en Docker |
-| Agente de IA | Nodo AI Agent de n8n |
-| Servidor MCP | Node.js + SDK oficial + zod |
-| Datos | Supabase (PostgreSQL) |
+| Pieza          | Herramienta                 |
+|----------------|-----------------------------|
+| Automatización | n8n local en Docker         |
+| Agente de IA   | Nodo AI Agent de n8n        |
+| Servidor MCP   | Node.js + SDK oficial + zod |
+| Datos          | Supabase (PostgreSQL)       |
 
 ## 4. Cómo ejecutar
 
@@ -60,7 +61,7 @@ flowchart LR
 
 ## 5. Bitácora de uso de IA
 
-| Fecha | Herramienta | Para qué se usó | Revisó |
-|---|---|---|---|
-| 2026-12-02 | Claude | Guía paso a paso del modelo de datos y funciones SQL | Eimy |
-| 2026-12-02 | Claude | Redacción del párrafo de decisión de diseño | Eimy |
+| Fecha      | Herramienta | Para qué se usó                                      | Revisó |
+|------------|-------------|------------------------------------------------------|--------|
+| 2026-12-02 | Claude      | Guía paso a paso del modelo de datos y funciones SQL | Eimy   |
+| 2026-12-02 | Claude      | Redacción del párrafo de decisión de diseño          | Eimy   |
