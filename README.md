@@ -1,39 +1,34 @@
 # pqrs-cali
 
-## Decisión de diseño
+Proyecto para gestionar peticiones, quejas, reclamos y otras solicitudes
+ciudadanas (PQRS) con un servidor MCP conectado a Supabase.
 
-El servidor MCP accede a Supabase mediante la Data API y `@supabase/supabase-js`.
-La Data API debe estar habilitada en el proyecto Supabase. Los permisos del
-esquema `public` se limitan a `service_role`; `PUBLIC`, `anon` y `authenticated`
-no reciben permisos sobre sus tablas, secuencias ni funciones. El servidor usa
-la clave secreta `service_role` solo desde `mcp/.env`; nunca debe incluirse en
-un cliente, repositorio o registro.
+## Funcionalidades
 
-Esta alternativa evita cambiar las consultas del servidor, pero mantiene
-duplicado en JavaScript y SQL el cálculo de días hábiles, por lo que ambos
-cálculos deben mantenerse sincronizados. Además, `service_role` tiene acceso
-amplio y omite RLS: los filtros por dependencia del MCP son controles de la
-aplicación, no aislamiento impuesto por la base de datos. Consulta la
-[matriz de seguridad](seguridad/matriz.md).
+El servidor MCP permite:
 
-## Configuración de Supabase
+- Radicar PQRS identificadas o denuncias anónimas.
+- Generar radicados y calcular fechas límite en días hábiles de Colombia.
+- Consultar PQRS por radicado y listar las próximas a vencer.
+- Cambiar la dependencia asignada y registrar respuestas de funcionarios.
+- Consultar alertas, indicadores y estadísticas por periodo.
 
-1. Habilita la Data API en la configuración del proyecto Supabase.
-2. Ejecuta, en orden, `datos/01_catalogos.sql`,
-   `datos/02_tablas.sql`, `datos/03_funciones_dias_habiles.sql` y
-   `datos/04_permisos_data_api.sql` en el SQL Editor con el rol `postgres`.
-3. Crea `mcp/.env` con `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y
-   `PQRS_DEPENDENCIA`. Usa una clave secreta `service_role` y no la publiques.
-4. Instala y ejecuta el servidor desde la raíz del repositorio:
+Las operaciones registran eventos asociados a cada PQRS. Los datos personales
+de los ciudadanos se guardan en una tabla separada de las solicitudes.
 
-   ```powershell
-   npm --prefix .\mcp install
-   node .\mcp\pqrs-server.js
-   ```
+## Contenido del proyecto
 
-Vuelve a aplicar los permisos después de crear tablas, secuencias o funciones
-nuevas en `public`. La política de permisos por defecto cubre objetos futuros
-creados por `postgres`; habilita RLS también en cualquier tabla nueva.
+- `mcp/`: servidor MCP en JavaScript con módulos ES, integración con la Data
+  API de Supabase y validación de entradas mediante Zod.
+- `datos/01_catalogos.sql`: catálogos de dependencias, tipos de PQRS y festivos
+  colombianos para 2026 y 2027.
+- `datos/02_tablas.sql`: tablas de ciudadanos, PQRS, consecutivos, eventos y
+  bitácora del agente, con sus relaciones y restricciones.
+- `datos/03_funciones_dias_habiles.sql`: funciones SQL para fechas de Colombia
+  y cálculos de días hábiles.
+- `datos/04_permisos_data_api.sql`: permisos de la Data API y configuración de
+  RLS para las tablas actuales.
+- `seguridad/matriz.md`: superficies de acceso, controles y riesgos residuales.
+- `agente/` y `automatizacion/`: carpetas preparadas para componentes futuros.
 
-## Validar el mcp
-npx @modelcontextprotocol/inspector node pqrs-server.js
+El cálculo de días hábiles está implementado tanto en el servidor como en SQL.
