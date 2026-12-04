@@ -34,3 +34,6 @@ aplicación, no aislamiento impuesto por la base de datos. Consulta la
 Vuelve a aplicar los permisos después de crear tablas, secuencias o funciones
 nuevas en `public`. La política de permisos por defecto cubre objetos futuros
 creados por `postgres`; habilita RLS también en cualquier tabla nueva.
+
+## Validar el mcp
+npx @modelcontextprotocol/inspector node pqrs-server.js
