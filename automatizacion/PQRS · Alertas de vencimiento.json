@@ -1,0 +1,183 @@
+{
+  "name": "PQRS · Alertas de vencimiento",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -128,
+        288
+      ],
+      "id": "577d46a6-a1eb-4942-83d6-0cdb2290cb93",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT e.radicado, e.dependencia, d.correo_notificacion, e.asunto,\n       e.fecha_limite, e.dias_habiles_restantes\nFROM v_pqrs_estado e\nJOIN pqrs p         ON p.id = e.id\nJOIN dependencias d ON d.codigo = e.dependencia\nWHERE es_dia_habil(hoy_colombia())          -- no envía alertas en festivos\n  AND e.estado <> 'respondida'\n  AND e.fecha_limite >= hoy_colombia()      -- solo las que no han vencido\n  AND e.dias_habiles_restantes <= 3         -- les faltan 3 días hábiles o menos\n  AND p.alerta_enviada_en IS NULL           -- y no se les ha avisado\nORDER BY e.dependencia, e.fecha_limite;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        224,
+        0
+      ],
+      "id": "deb22889-f8b5-4d0b-b6c8-eb78324c6e78",
+      "name": "PQRS por vencer",
+      "credentials": {
+        "postgres": {
+          "id": "NxpeJoO6FlEOH1au",
+          "name": "Supabase PQRS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Junta las PQRS por dependencia: un correo por dependencia con su lista\nconst NOMBRES = {\n  hacienda: 'Hacienda', obras: 'Obras', salud: 'Salud',\n  educacion: 'Educación', gobierno: 'Gobierno', movilidad: 'Movilidad',\n};\nconst fecha = (v) => (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);\n\nconst grupos = {};\nfor (const item of $input.all()) {\n  const p = item.json;\n  if (!grupos[p.dependencia]) {\n    grupos[p.dependencia] = {\n      dependencia: p.dependencia,\n      dependencia_nombre: NOMBRES[p.dependencia] ?? p.dependencia,\n      correo: p.correo_notificacion,\n      pqrs: [],\n    };\n  }\n  grupos[p.dependencia].pqrs.push(p);\n}\n\nreturn Object.values(grupos).map((g) => ({\n  json: {\n    dependencia: g.dependencia,\n    dependencia_nombre: g.dependencia_nombre,\n    correo: g.correo,\n    cantidad: g.pqrs.length,\n    radicados: g.pqrs.map((p) => p.radicado),\n    detalle: g.pqrs\n      .map((p) => `• ${p.radicado} · ${p.asunto} · vence el ${fecha(p.fecha_limite)}`)\n      .join('\\n'),\n  },\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "95768625-8c70-4324-aa7d-654ec11cdebb",
+      "name": "Agrupar por dependencia"
+    },
+    {
+      "parameters": {
+        "fromEmail": "Alcaldía de Cali · PQRS <eimycabrerazamorano@gmail.com>",
+        "toEmail": "={{ $json.correo }}",
+        "subject": "=Alerta: {{ $json.cantidad }} PQRS vencen en 3 días hábiles · {{ $json.dependencia_nombre }}",
+        "emailFormat": "text",
+        "text": "=Dependencia de {{ $json.dependencia_nombre }}:\n\nLas siguientes PQRS vencen en 3 días hábiles y aún no tienen respuesta:\n\n{{ $json.detalle }}\n\nRecuerde que la respuesta de fondo debe registrarse antes de la fecha límite para evitar tutelas y sanciones (Ley 1755 de 2015).\n\nOficina de PQRS · Alcaldía de Cali\n(Alerta automática)",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        672,
+        0
+      ],
+      "id": "920bdec0-fb8b-446e-973c-3c46a3e3e5c8",
+      "name": "Enviar alerta",
+      "webhookId": "3b600f68-2975-4fdd-80d2-7b2d4fa6d831",
+      "credentials": {
+        "smtp": {
+          "id": "WlXfHYacZapihvlz",
+          "name": "Gmail PQRS."
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH marcadas AS (\n  UPDATE pqrs\n     SET alerta_enviada_en = now()\n   WHERE radicado = ANY (string_to_array($1, ','))\n     AND alerta_enviada_en IS NULL\n  RETURNING id, radicado\n)\nINSERT INTO pqrs_eventos (pqrs_id, evento, detalle, actor)\nSELECT id, 'alerta_vencimiento', 'Alerta de 3 días hábiles enviada a la dependencia', 'n8n'\n  FROM marcadas\nRETURNING pqrs_id;",
+        "options": {
+          "queryReplacement": "={{ [ $('Agrupar por dependencia').item.json.radicados.join(',') ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        896,
+        0
+      ],
+      "id": "d13cff17-098f-4ad8-96f4-faab81d0d684",
+      "name": "Marcar como alertadas",
+      "credentials": {
+        "postgres": {
+          "id": "NxpeJoO6FlEOH1au",
+          "name": "Supabase PQRS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * 1-5"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -16,
+        0
+      ],
+      "id": "6adc0a3c-e72a-4589-a264-109759631d3d",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        []
+      ]
+    },
+    "PQRS por vencer": {
+      "main": [
+        [
+          {
+            "node": "Agrupar por dependencia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agrupar por dependencia": {
+      "main": [
+        [
+          {
+            "node": "Enviar alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar alerta": {
+      "main": [
+        [
+          {
+            "node": "Marcar como alertadas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "PQRS por vencer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "63d21ad5-742d-468d-af58-f679d46245a4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e12260999bcdb56ee9172503a7618a1a691ff9de8c6b063b6f8c713cc73140cd"
+  },
+  "nodeGroups": [],
+  "id": "RtwsIReZRB1Z8FFO",
+  "tags": []
+}
