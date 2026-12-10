@@ -1,0 +1,128 @@
+{
+  "name": "PQRS-Tablero-de-indicadores.",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "tablero",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -560,
+        -64
+      ],
+      "id": "2cf66794-01a4-4fd6-b615-1c5f9a9f844e",
+      "name": "Webhook",
+      "webhookId": "1178e1c9-25e3-4a9a-9e85-cf591ed3e942"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT json_build_object(\n  'fecha_corte',     hoy_colombia(),\n  'total',           (SELECT count(*) FROM pqrs),\n  'cumplimiento',    (SELECT row_to_json(c) FROM ind_cumplimiento c),\n  'tiempo',          (SELECT row_to_json(t) FROM ind_tiempo_respuesta t),\n  'vencidas',        (SELECT vencidas FROM ind_vencidas),\n  'por_tipo',        (SELECT json_agg(x) FROM ind_por_tipo x),\n  'por_dependencia', (SELECT json_agg(x) FROM ind_por_dependencia x)\n) AS indicadores;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        -336,
+        -64
+      ],
+      "id": "ea79b0b7-d992-4c5d-ae44-cb259df09520",
+      "name": "Calcular indicadores",
+      "credentials": {
+        "postgres": {
+          "id": "NxpeJoO6FlEOH1au",
+          "name": "Supabase PQRS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Arma la página HTML del tablero con los indicadores que calculó la base\nlet d = $input.first().json.indicadores;\nif (typeof d === 'string') d = JSON.parse(d);\n\n// Evita que un texto con < > rompa la página (o inyecte código)\nconst esc = (t) => String(t ?? '').replace(/[&<>\"']/g, (c) =>\n  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n\nconst c = d.cumplimiento || {};\nconst t = d.tiempo || {};\nconst tipos = d.por_tipo || [];\nconst deps = d.por_dependencia || [];\nconst maxTipo = Math.max(1, ...tipos.map((x) => x.total));\n\nconst barrasTipo = tipos.map((x) => `\n  <div class=\"fila\">\n    <span class=\"etq\">${esc(x.tipo)}</span>\n    <div class=\"barra\"><div style=\"width:${(100 * x.total / maxTipo).toFixed(0)}%\"></div></div>\n    <span class=\"num\">${x.total}</span>\n  </div>`).join('');\n\nconst filasDep = deps.map((x) => `\n  <tr>\n    <td>${esc(x.dependencia)}</td><td>${x.total}</td><td>${x.respondidas}</td>\n    <td class=\"${x.por_vencer > 0 ? 'amarillo' : ''}\">${x.por_vencer}</td>\n    <td class=\"${x.vencidas > 0 ? 'rojo' : ''}\">${x.vencidas}</td>\n  </tr>`).join('');\n\nconst html = `<!DOCTYPE html>\n<html lang=\"es\"><head><meta charset=\"utf-8\">\n<meta http-equiv=\"refresh\" content=\"60\">\n<title>Tablero de PQRS · Alcaldía de Cali</title>\n<style>\n  body{font-family:Segoe UI,Arial,sans-serif;background:#f4f6f9;color:#1f2937;margin:0;padding:24px}\n  h1{margin:0 0 4px;font-size:24px} .sub{color:#6b7280;margin-bottom:20px}\n  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}\n  .kpi{background:#fff;border-radius:10px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}\n  .kpi .v{font-size:32px;font-weight:700} .kpi .l{color:#6b7280;font-size:14px}\n  .rojo{color:#b91c1c;font-weight:700} .amarillo{color:#b45309;font-weight:700} .verde{color:#047857}\n  .paneles{display:grid;grid-template-columns:1fr 1fr;gap:16px}\n  .panel{background:#fff;border-radius:10px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}\n  .panel h2{font-size:16px;margin:0 0 12px}\n  .fila{display:flex;align-items:center;gap:8px;margin:6px 0}\n  .etq{width:170px;font-size:14px} .num{width:30px;text-align:right;font-size:14px}\n  .barra{flex:1;background:#e5e7eb;border-radius:4px;height:14px}\n  .barra div{background:#2563eb;height:14px;border-radius:4px}\n  table{width:100%;border-collapse:collapse;font-size:14px}\n  th,td{padding:8px;border-bottom:1px solid #e5e7eb;text-align:left}\n  th{color:#6b7280;font-weight:600}\n</style></head><body>\n  <h1>Tablero de PQRS · Alcaldía de Cali</h1>\n  <div class=\"sub\">Corte: ${esc(d.fecha_corte)} · ${d.total} PQRS registradas · se actualiza cada minuto</div>\n\n  <div class=\"kpis\">\n    <div class=\"kpi\"><div class=\"v ${c.porcentaje_a_tiempo >= 80 ? 'verde' : 'amarillo'}\">${c.porcentaje_a_tiempo ?? '—'} %</div>\n      <div class=\"l\">Respondidas dentro del plazo (${c.a_tiempo ?? 0} de ${c.respondidas ?? 0})</div></div>\n    <div class=\"kpi\"><div class=\"v\">${t.promedio_dias_habiles ?? '—'}</div>\n      <div class=\"l\">Tiempo promedio de respuesta (días hábiles)</div></div>\n    <div class=\"kpi\"><div class=\"v ${d.vencidas > 0 ? 'rojo' : 'verde'}\">${d.vencidas}</div>\n      <div class=\"l\">PQRS vencidas sin respuesta</div></div>\n    <div class=\"kpi\"><div class=\"v\">${d.total}</div>\n      <div class=\"l\">Total de PQRS</div></div>\n  </div>\n\n  <div class=\"paneles\">\n    <div class=\"panel\"><h2>PQRS por tipo</h2>${barrasTipo}</div>\n    <div class=\"panel\"><h2>PQRS por dependencia</h2>\n      <table><tr><th>Dependencia</th><th>Total</th><th>Respondidas</th><th>Por vencer</th><th>Vencidas</th></tr>${filasDep}</table>\n    </div>\n  </div>\n</body></html>`;\n\nreturn [{ json: { html } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        -64
+      ],
+      "id": "80faad1c-76d7-4d1e-9809-b88399950366",
+      "name": "Armar tablero"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        112,
+        -64
+      ],
+      "id": "3d986287-d43d-40e3-b6a9-a91a358a8438",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Calcular indicadores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular indicadores": {
+      "main": [
+        [
+          {
+            "node": "Armar tablero",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar tablero": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "07cd409c-47cf-48e3-b501-ffc2c72dc013",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e12260999bcdb56ee9172503a7618a1a691ff9de8c6b063b6f8c713cc73140cd"
+  },
+  "nodeGroups": [],
+  "id": "NBB0S13sOOIoEnNJ",
+  "tags": []
+}
