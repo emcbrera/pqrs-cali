@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ClasificacionPQRS",
+  "description": "Salida fija del agente clasificador. Pegar en el nodo Structured Output Parser de n8n (modo 'Define using JSON Schema').",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tipo",
+    "dependencia",
+    "prioridad",
+    "confianza",
+    "escalar",
+    "motivo_escalamiento",
+    "posible_duplicado",
+    "resumen",
+    "justificacion"
+  ],
+  "properties": {
+    "tipo": {
+      "type": "string",
+      "enum": ["petición", "queja", "reclamo", "sugerencia", "denuncia", "solicitud de información", "consulta"]
+    },
+    "dependencia": {
+      "type": "string",
+      "enum": ["Hacienda", "Obras", "Salud", "Educación", "Gobierno", "Movilidad"]
+    },
+    "prioridad": {
+      "type": "string",
+      "enum": ["alta", "media", "baja"]
+    },
+    "confianza": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "escalar": {
+      "type": "boolean"
+    },
+    "motivo_escalamiento": {
+      "type": ["string", "null"],
+      "maxLength": 200
+    },
+    "posible_duplicado": {
+      "type": ["string", "null"],
+      "pattern": "^PQRS-\\d{4}-\\d{4}$"
+    },
+    "resumen": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "justificacion": {
+      "type": "string",
+      "maxLength": 300
+    }
+  }
+}
