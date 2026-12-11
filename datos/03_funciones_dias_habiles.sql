@@ -44,8 +44,8 @@ LANGUAGE sql STABLE AS $$
             (SELECT count(*)::int FROM generate_series(h.hoy + 1, p_limite, interval '1 day') d
               WHERE es_dia_habil(d::date))
         ELSE
-            -(SELECT count(*)::int FROM generate_series(p_limite + 1, h.hoy, interval '1 day') d
-               WHERE es_dia_habil(d::date))
+            -GREATEST(1, (SELECT count(*)::int FROM generate_series(p_limite + 1, h.hoy, interval '1 day') d
+               WHERE es_dia_habil(d::date)))
     END
     FROM h;
 $$;
